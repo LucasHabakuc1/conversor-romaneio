@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+(function(){
+  try{
+    var s = localStorage.getItem('conversor_theme');
+    var t = s || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){}
+})();
+</script>
+<title>Romaneio → Planilha</title>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/IBM-Plex/1.0.0/css/ibm-plex.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.8.162/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+  /* Modo claro: detalhes pretos e letras pretas */
+  :root{
+    --paper:#F3EFE4;
+    --ink:#000000;
+    --olive:#000000;       /* botões, cabeçalho da tabela */
+    --olive-dark:#000000;  /* títulos das seções, ícone de arquivo */
+    --stamp:#000000;
+    --line:#C9C2A9;        /* só as linhas finas da tabela */
+    --card:#FBF9F2;
+    --danger:#A3402F;
+    --row-even:#F6F4EA;
+    --rownum-bg:#EEEAD9;
+    --drag-bg:#E9E4D6;
+    --muted:#000000;
+    --faint:#000000;
+  }
+  /* Modo escuro: fundo preto, botões laranja com letra preta e caixas com borda laranja */
+  :root[data-theme="dark"]{
+    --paper:#000000;
+    --ink:#EDEDED;
+    --olive:#5C8449;
+    --olive-dark:#2E4423;
+    --accent:#F5841F;      /* laranja dos botões e das bordas */
+    --on-accent:#000000;   /* texto sobre o laranja */
+    --stamp:#F5841F;
+    --line:#333333;
+    --card:#0B0B0B;
+    --danger:#FF6B57;
+    --row-even:#141414;
+    --rownum-bg:#161616;
+    --drag-bg:#1F1406;
+    --muted:#B8B8B8;
+    --faint:#8C8C8C;
+  }
+  html{background:var(--paper);}
+  body{transition:background .15s ease, color .15s ease;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', Arial, sans-serif;
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:980px;margin:0 auto;}
+
+  /* ---- Header / manifest ticket ---- */
+  header.ticket{
+    position:relative;
+    border:1.5px solid var(--ink);
+    background:var(--card);
+    padding:22px 26px;
+    margin-bottom:28px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:20px;
+    flex-wrap:wrap;
+  }
+  header.ticket::before{
+    content:"";
+    position:absolute;
+    left:-1.5px; right:-1.5px; bottom:-9px;
+    height:9px;
+    background-image:radial-gradient(circle at 8px 0, transparent 4.5px, var(--paper) 4.6px);
+    background-size:16px 9px;
+    background-repeat:repeat-x;
+  }
+  .ticket h1{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:22px;
+    letter-spacing:0.5px;
+    margin:0 0 6px;
+    text-transform:uppercase;
+  }
+  .ticket p{margin:0;font-size:13.5px;color:var(--muted);max-width:52ch;line-height:1.5;}
+  .stamp{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--stamp);
+    border:2px solid var(--stamp);
+    border-radius:50%;
+    width:88px;height:88px;
+    display:flex;align-items:center;justify-content:center;
+    text-align:center;
+    transform:rotate(-9deg);
+    letter-spacing:0.5px;
+    line-height:1.3;
+    flex-shrink:0;
+    opacity:0.85;
+  }
+
+  section{margin-bottom:28px;}
+  h2.label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--olive-dark);
+    margin:0 0 10px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  h2.label::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  /* ---- Dropzone ---- */
+  .dropzone{
+    border:2px dashed var(--line);
+    background:var(--card);
+    padding:34px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone.drag{
+    border-color:var(--olive);
+    background:var(--drag-bg);
+  }
+  .dropzone svg{width:34px;height:34px;stroke:var(--olive-dark);margin-bottom:10px;}
+  .dropzone p{margin:0;font-size:14px;color:var(--muted);}
+  .dropzone .hint{font-size:12px;color:var(--faint);margin-top:4px;}
+  input[type=file]{display:none;}
+
+  .filelist{list-style:none;padding:0;margin:14px 0 0;}
+  .filelist li{
+    display:flex;align-items:center;justify-content:space-between;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    padding:8px 12px;
+    background:var(--card);
+    border:1px solid var(--line);
+    margin-bottom:6px;
+  }
+  .filelist li .rm{cursor:pointer;color:var(--danger);font-weight:600;padding:0 4px;}
+  .filelist li .sz{color:var(--faint);margin-left:10px;}
+
+  .actions{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;}
+  button{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    padding:11px 22px;
+    border:1.5px solid var(--ink);
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease;
+  }
+  button:hover:not(:disabled){transform:translateY(-1px);}
+  button:disabled{opacity:0.35;cursor:not-allowed;}
+  button.secondary{background:transparent;color:var(--ink);}
+  button.go{background:var(--olive);border-color:var(--olive-dark);}
+  button:focus-visible{outline:3px solid var(--stamp);outline-offset:2px;}
+
+  .log{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    white-space:pre-wrap;
+    margin-top:12px;
+    min-height:1.4em;
+  }
+  .log.err{color:var(--danger);}
+
+  /* ---- Results table ---- */
+  .tablewrap{
+    border:1px solid var(--ink);
+    background:var(--card);
+    overflow:auto;
+    max-height:520px;
+  }
+  table{border-collapse:collapse;width:100%;min-width:1150px;}
+  thead th{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.4px;
+    text-transform:uppercase;
+    background:var(--olive);
+    color:#fff;
+    text-align:left;
+    padding:0;
+    position:sticky;top:0;
+    white-space:nowrap;
+    z-index:2;
+  }
+  th.rownum-head{width:38px;text-align:center;background:var(--olive-dark);padding:9px 10px;}
+  .th-inner{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:9px 8px 9px 10px;
+  }
+  .th-label{overflow:hidden;text-overflow:ellipsis;}
+  .copy-col-btn{
+    flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    width:20px;height:20px;
+    background:rgba(255,255,255,0.12);
+    border:1px solid rgba(255,255,255,0.35);
+    border-radius:3px;
+    color:#fff;
+    cursor:pointer;
+    padding:0;
+    transition:background .12s ease, transform .1s ease;
+  }
+  .copy-col-btn svg{width:11px;height:11px;stroke:#fff;fill:none;}
+  .copy-col-btn:hover{background:rgba(255,255,255,0.28);}
+  .copy-col-btn:active{transform:scale(0.92);}
+  .copy-col-btn.copied{background:var(--stamp);border-color:var(--stamp);}
+  th[title]{cursor:default;}
+  tbody td{
+    font-size:12.5px;
+    padding:7px 10px;
+    border-bottom:1px solid var(--line);
+    border-right:1px solid var(--line);
+    white-space:nowrap;
+  }
+  tbody tr:nth-child(even){background:var(--row-even);}
+  td.rownum{
+    font-family:'IBM Plex Mono', monospace;
+    text-align:center;
+    color:var(--faint);
+    background:var(--rownum-bg);
+    position:sticky;left:0;
+    border-right:1.5px solid var(--line);
+  }
+  td.empty{color:var(--faint);}
+  td.empty:empty::before{content:"—";font-style:italic;}
+  td.num{font-family:'IBM Plex Mono', monospace;text-align:right;}
+  .copy-toast{
+    position:fixed;
+    left:50%;bottom:26px;
+    transform:translateX(-50%) translateY(8px);
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    padding:9px 16px;
+    border-radius:3px;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .15s ease, transform .15s ease;
+    z-index:50;
+  }
+  .copy-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .summary{
+    display:flex;gap:22px;margin-top:14px;flex-wrap:wrap;
+    font-family:'IBM Plex Mono', monospace;font-size:12px;color:var(--muted);
+  }
+  .summary b{color:var(--ink);font-size:15px;}
+
+  footer{text-align:center;font-size:11px;color:var(--faint);margin-top:40px;font-family:'IBM Plex Mono', monospace;}
+
+  .theme-toggle{
+    position:fixed;
+    top:16px;right:16px;
+    width:38px;height:38px;
+    border-radius:50%;
+    border:1.5px solid var(--ink);
+    background:var(--card);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    z-index:100;
+    transition:transform .15s ease, background .15s ease;
+  }
+  .theme-toggle:hover{transform:scale(1.07);}
+  .theme-toggle:focus-visible{outline:3px solid var(--stamp);outline-offset:2px;}
+  .theme-toggle svg{width:18px;height:18px;flex-shrink:0;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .theme-toggle{padding:0;} /* sem isso herda o padding dos botões grandes e o ícone some */
+
+  /* ---- Modo escuro: botões laranja com letra preta ---- */
+  :root[data-theme="dark"] .actions button,
+  :root[data-theme="dark"] .theme-toggle{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:var(--on-accent);
+  }
+  :root[data-theme="dark"] .theme-toggle svg{stroke:var(--on-accent);}
+  :root[data-theme="dark"] button:focus-visible,
+  :root[data-theme="dark"] .theme-toggle:focus-visible{outline-color:#fff;}
+
+  /* ---- Modo escuro: caixas com borda laranja ---- */
+  :root[data-theme="dark"] header.ticket,
+  :root[data-theme="dark"] .dropzone,
+  :root[data-theme="dark"] .filelist li,
+  :root[data-theme="dark"] .tablewrap{
+    border-color:var(--accent);
+  }
+  :root[data-theme="dark"] .dropzone svg{stroke:var(--accent);}
+
+  /* ---- Modo claro: caixas com borda preta (no escuro as regras acima deixam laranja) ---- */
+  .dropzone,
+  .filelist li{border-color:var(--ink);}
+  :root[data-theme="dark"] h2.label{color:var(--accent);}
+</style>
+</head>
+<body>
+<button class="theme-toggle" id="themeToggle" type="button" aria-label="Alternar modo escuro" title="Alternar modo escuro">
+  <svg id="themeIcon" viewBox="0 0 24 24"></svg>
+</button>
+<div class="wrap">
+
+  <header class="ticket">
+    <div>
+      <h1>Romaneio → Planilha</h1>
+      <p>Solta um ou mais PDFs de expedição/romaneio e recebe de volta uma planilha Excel pronta, nas colunas do seu modelo de controle.</p>
+    </div>
+    <div class="stamp">100%<br>NO<br>NAVEGADOR</div>
+  </header>
+
+  <section>
+    <h2 class="label">01 · Arquivos</h2>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Selecionar PDFs do romaneio">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+      <p><strong>Clique para escolher</strong> ou arraste os PDFs do romaneio aqui</p>
+      <p class="hint">Aceita vários arquivos ao mesmo tempo · processado localmente, nada é enviado a servidor</p>
+    </div>
+    <input type="file" id="fileInput" accept="application/pdf" multiple>
+    <ul class="filelist" id="fileList"></ul>
+    <div class="actions">
+      <button class="go" id="btnConvert" disabled>Converter</button>
+      <button class="secondary" id="btnClear" disabled>Limpar</button>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <section id="resultsSection" style="display:none;">
+    <h2 class="label">02 · Resultado</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr id="headRow"></tr></thead>
+        <tbody id="bodyRows"></tbody>
+      </table>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="actions">
+      <button class="go" id="btnDownload">Baixar Excel (.xlsx)</button>
+    </div>
+  </section>
+
+  <footer>conversor de romaneio &middot; processamento local no navegador &middot; nenhum dado sai da sua máquina</footer>
+</div>
+<div class="copy-toast" id="copyToast"></div>
+
+<script>
+// ---------- Alternar tema claro/escuro (independe das libs de conversão) ----------
+(function(){
+  const ICON_SUN = '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8"/>';
+  const ICON_MOON = '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>';
+  const toggle = document.getElementById('themeToggle');
+  const icon = document.getElementById('themeIcon');
+  if(!toggle || !icon) return;
+
+  function applyIcon(theme){
+    icon.innerHTML = theme === 'dark' ? ICON_SUN : ICON_MOON;
+  }
+  let theme = document.documentElement.getAttribute('data-theme') || 'light';
+  applyIcon(theme);
+
+  toggle.addEventListener('click', () => {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    applyIcon(theme);
+    try{ localStorage.setItem('conversor_theme', theme); }catch(e){}
+  });
+})();
+
+if(typeof pdfjsLib === 'undefined' || typeof ExcelJS === 'undefined'){
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('log');
+    if(el){
+      el.className = 'log err';
+      el.textContent = 'Não foi possível carregar as bibliotecas necessárias (pdf.js/ExcelJS) via CDN. Verifique sua conexão com a internet e recarregue a página.';
+    }
+    const btn = document.getElementById('btnConvert');
+    if(btn) btn.disabled = true;
+  });
+} else {
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.8.162/pdf.worker.min.js';
+
+const COLUNAS = [
+  "Romaneio","PEDIDO","Cod. Cliente","NF-Saída","Data Expedição",
+  "Codigo","CIDADE-UF","QTD CX (kg)","QTD (Kg)"
+];
+
+// Aceita tanto o título ("Expedição - Romaneio: 96680") quanto o cabeçalho ("Romaneio: 96680 Pedidos: 1"):
+// os dois trazem o mesmo número, e no PDF em imagem às vezes só um deles sai legível.
+const RE_ROMANEIO = /\bRomaneio:\s*(\d+)\b/;
+const RE_DATA = /^Data:\s*(\d{2}\/\d{2}\/\d{4})/;
+const RE_ORDEM = /Cliente:\s*(\d+)\s*-\s*(.+?)\s+Cid\.:\s*(.+?)\s+Pedido:\s*(\d+)(?:\s*\/\s*NF:\s*(\d+))?\W*$/;
+const RE_SUBTOTAL = /^(\d{1,3}(?:\.\d{3})*,\d{2})\s+(\d+)$/;   // linha de total de cada pedido: "260,00 20"
+// Qtde e Peso Real só aceitam o formato brasileiro com 2 casas (ex.: 24,00 / 1.425,00).
+// Assim um número no fim da descrição (ex.: "BLACK 1.0") não é confundido com a quantidade.
+const RE_PRODUTO = /^(\d+)\s+(.+?)\s+(\d{1,3}(?:\.\d{3})*,\d{2})(?:\s+(\d{1,3}(?:\.\d{3})*,\d{2}))?\s+KG\s+(\d+)$/;
+const RE_RESUMO = /^Resumo por Produto/;
+const RE_TOTAIS = /^Totais:\s*(\d+)\s+(\d{1,3}(?:\.\d{3})*,\d{2})/;
+
+let selectedFiles = [];
+let extractedRows = [];
+
+// ---------- UI: file selection ----------
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileListEl = document.getElementById('fileList');
+const btnConvert = document.getElementById('btnConvert');
+const btnClear = document.getElementById('btnClear');
+const btnDownload = document.getElementById('btnDownload');
+const logEl = document.getElementById('log');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' ') fileInput.click(); });
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  addFiles([...e.dataTransfer.files].filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')));
+});
+fileInput.addEventListener('change', e => addFiles([...e.target.files]));
+
+function addFiles(files){
+  selectedFiles = selectedFiles.concat(files);
+  renderFileList();
+}
+function removeFile(idx){
+  selectedFiles.splice(idx,1);
+  renderFileList();
+}
+function renderFileList(){
+  fileListEl.innerHTML = '';
+  selectedFiles.forEach((f, idx) => {
+    const li = document.createElement('li');
+    const kb = (f.size/1024).toFixed(0);
+    li.innerHTML = `<span>${escapeHtml(f.name)}<span class="sz">${kb} KB</span></span><span class="rm" data-idx="${idx}" title="Remover">✕</span>`;
+    fileListEl.appendChild(li);
+  });
+  fileListEl.querySelectorAll('.rm').forEach(el => {
+    el.addEventListener('click', () => removeFile(parseInt(el.dataset.idx,10)));
+  });
+  const has = selectedFiles.length > 0;
+  btnConvert.disabled = !has;
+  btnClear.disabled = !has;
+}
+btnClear.addEventListener('click', () => {
+  selectedFiles = [];
+  extractedRows = [];
+  renderFileList();
+  document.getElementById('resultsSection').style.display = 'none';
+  logEl.textContent = '';
+});
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------- PDF text reconstruction ----------
+// Agrupa pedaços de texto {str, x, y, w} (y cresce para cima) em linhas, da mais alta para a mais baixa.
+function montarLinhas(items, tolerance, gapMin){
+  const rows = [];
+  items.forEach(it => {
+    let row = rows.find(r => Math.abs(r.y - it.y) <= tolerance);
+    if(!row){ row = {y: it.y, items: []}; rows.push(row); }
+    row.items.push(it);
+  });
+  rows.sort((a,b) => b.y - a.y);
+  const lines = [];
+  rows.forEach(row => {
+    row.items.sort((a,b) => a.x - b.x);
+    let line = '';
+    let lastEnd = null;
+    row.items.forEach(it => {
+      if(lastEnd !== null && it.x - lastEnd > gapMin) line += ' ';
+      line += it.str;
+      lastEnd = it.x + it.w;
+    });
+    line = line.replace(/\s+/g,' ').trim();
+    if(line) lines.push(line);
+  });
+  return lines;
+}
+
+// ---------- Leitura de PDF que é só imagem (romaneio impresso/salvo como foto) ----------
+// O texto é reconhecido no próprio navegador pelo motor do Tesseract (tesseract.js-core, WebAssembly).
+// Só o motor e o dicionário de português são baixados do CDN; o PDF não sai da máquina.
+// O motor roda direto na página, sem Web Worker: alguns lugares (como a pré-visualização
+// do Claude) bloqueiam Workers. Enquanto lê uma página a tela fica parada uns 2–3 segundos.
+const TESS_CORE_BASE = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/';
+const TESS_POR_URL = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int/por.traineddata.gz';
+const OCR_MIN_CARACTERES = 20;   // página com menos texto que isso é tratada como imagem
+// O OCR às vezes perde uma linha de cabeçalho; cada combinação erra em lugares diferentes.
+// Tenta na ordem e para na primeira leitura que passar na conferência da página.
+// psm 11 = texto esparso, psm 6 = bloco único (modos de leitura do Tesseract).
+const OCR_TENTATIVAS = [
+  {escala: 3.5, psm: '11'},
+  {escala: 3,   psm: '6'},
+  {escala: 3,   psm: '11'},
+  {escala: 5,   psm: '6'},
+];
+let ocrMotorPromise = null;
+let ocrProgresso = null;   // recebe um texto curto para mostrar no log
+const avisarOcr = msg => { if(ocrProgresso) ocrProgresso(msg); };
+const DICA_ABRIR = ' Se estiver abrindo pela pré-visualização do Claude, baixe o arquivo e abra direto no Chrome.';
+
+function carregarScript(src){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('não foi possível baixar o motor do leitor de imagem (cdn.jsdelivr.net). Verifique a internet.' + DICA_ABRIR));
+    document.head.appendChild(s);
+  });
+}
+
+function temSimd(){
+  try{
+    return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));
+  }catch(e){ return false; }
+}
+
+async function baixarDicionario(){
+  let resp;
+  try{ resp = await fetch(TESS_POR_URL); }
+  catch(e){ throw new Error('não foi possível baixar o dicionário de português do leitor de imagem (cdn.jsdelivr.net).' + DICA_ABRIR); }
+  if(!resp.ok) throw new Error(`o dicionário do leitor de imagem não foi baixado (erro ${resp.status}).`);
+  let dados = new Uint8Array(await resp.arrayBuffer());
+  if(dados[0] === 0x1f && dados[1] === 0x8b){   // .gz: descompacta no navegador
+    const fluxo = new Blob([dados]).stream().pipeThrough(new DecompressionStream('gzip'));
+    dados = new Uint8Array(await new Response(fluxo).arrayBuffer());
+  }
+  return dados;
+}
+
+function obterOcr(){
+  if(!ocrMotorPromise){
+    ocrMotorPromise = (async () => {
+      if(typeof WebAssembly !== 'object') throw new Error('este navegador não roda WebAssembly, necessário para ler PDF em imagem.');
+      avisarOcr('baixando o leitor de imagem (só na primeira vez, ~5 MB)…');
+      const arquivo = temSimd() ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js';
+      const [ , dicionario] = await Promise.all([
+        typeof TesseractCore === 'undefined' ? carregarScript(TESS_CORE_BASE + arquivo) : null,
+        baixarDicionario()
+      ]);
+      let Mod;
+      try{ Mod = await TesseractCore(); }
+      catch(e){ throw new Error('o navegador bloqueou o motor do leitor de imagem (WebAssembly).' + DICA_ABRIR); }
+      Mod.FS.writeFile('por.traineddata', dicionario);
+      const api = new Mod.TessBaseAPI();
+      if(api.Init(null, 'por', 1, undefined) === -1) throw new Error('falha ao iniciar o leitor de imagem.');
+      return {Mod, api};
+    })();
+    ocrMotorPromise.catch(() => { ocrMotorPromise = null; });
+  }
+  return ocrMotorPromise;
+}
+
+// Reconhece a imagem (PNG) e devolve as palavras com posição, a partir da saída TSV do Tesseract.
+function reconhecerPalavras(motor, png, psm){
+  const {Mod, api} = motor;
+  api.SetVariable('tessedit_pageseg_mode', psm);
+  Mod.FS.writeFile('/input', png);
+  if(api.SetImageFile(1, 0) === 1) throw new Error('o leitor de imagem não conseguiu abrir a página.');
+  api.Recognize(null);
+  const tsv = api.GetTSVText(0);
+  // colunas: level page block par line word left top width height conf text — level 5 = palavra
+  return tsv.split('\n').map(l => l.split('\t'))
+    .filter(c => c[0] === '5' && c[11] && c[11].trim())
+    .map(c => {
+      const left = +c[6], top = +c[7], width = +c[8], height = +c[9];
+      return {text: c[11].trim(), bbox: {x0: left, y0: top, x1: left + width, y1: top + height}};
+    });
+}
+
+function canvasParaPng(canvas){
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(async blob => {
+      try{
+        if(blob){ resolve(new Uint8Array(await blob.arrayBuffer())); return; }
+        const b64 = canvas.toDataURL('image/png').split(',')[1];
+        resolve(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+      }catch(e){ reject(e); }
+    }, 'image/png');
+  });
+}
+
+const paraNumero = s => parseFloat(s.replace(/\./g,'').replace(',', '.'));
+
+// Confere uma página lida por OCR: tem romaneio, data, cada produto está dentro de um pedido
+// e o subtotal de cada pedido bate com a soma dos produtos (kg e caixas).
+function avaliarPaginaOcr(linhas){
+  let temRomaneio = false, temData = false, emPedido = false;
+  let produtos = 0, semPedido = 0, subOk = 0, subErro = 0, pedidosSemSub = 0, kg = 0, cx = 0;
+  for(const l of linhas){
+    let m;
+    if(RE_ROMANEIO.test(l)) temRomaneio = true;
+    if(RE_DATA.test(l)) temData = true;
+    if(RE_ORDEM.test(l)){
+      if(emPedido) pedidosSemSub++;
+      emPedido = true; kg = 0; cx = 0;
+      continue;
+    }
+    if((m = l.match(RE_PRODUTO))){
+      produtos++;
+      if(!emPedido) semPedido++;
+      kg += paraNumero(m[3]); cx += parseInt(m[5], 10);
+      continue;
+    }
+    if(emPedido && (m = l.match(RE_SUBTOTAL))){
+      if(Math.abs(paraNumero(m[1]) - kg) < 0.005 && parseInt(m[2], 10) === cx) subOk++; else subErro++;
+      emPedido = false;
+    }
+  }
+  if(emPedido) pedidosSemSub++;
+  const completa = temRomaneio && temData && produtos > 0 && semPedido === 0 && subErro === 0 && pedidosSemSub === 0;
+  const pontos = (temRomaneio ? 3 : 0) + (temData ? 1 : 0) + produtos - 2*semPedido + 2*subOk - 3*subErro - pedidosSemSub;
+  return {completa, pontos};
+}
+
+async function ocrPagina(page){
+  let melhor = null;
+  for(let i = 0; i < OCR_TENTATIVAS.length; i++){
+    const t = OCR_TENTATIVAS[i];
+    avisarOcr(i === 0 ? 'reconhecendo o texto…' : `conferência não bateu, lendo de novo (tentativa ${i+1} de ${OCR_TENTATIVAS.length})…`);
+    const linhas = await ocrPaginaUmaVez(page, t.escala, t.psm);
+    const nota = avaliarPaginaOcr(linhas);
+    if(!melhor || nota.pontos > melhor.nota.pontos) melhor = {linhas, nota};
+    if(nota.completa) break;
+  }
+  return melhor.linhas;
+}
+
+async function ocrPaginaUmaVez(page, escala, psm){
+  const viewport = page.getViewport({scale: escala});
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({canvasContext: ctx, viewport}).promise;
+
+  const motor = await obterOcr();
+  const png = await canvasParaPng(canvas);
+  const H = canvas.height;
+  canvas.width = canvas.height = 0; // libera a memória da imagem
+  await new Promise(r => setTimeout(r, 30)); // deixa a tela mostrar o aviso antes de travar na leitura
+  const palavras = reconhecerPalavras(motor, png, psm);
+  const alturas = palavras.map(w => w.bbox.y1 - w.bbox.y0).sort((a,b) => a-b);
+  const alturaTipica = alturas.length ? alturas[Math.floor(alturas.length/2)] : 20;
+  const items = palavras.map(w => ({
+    str: w.text.trim(),
+    x: w.bbox.x0,
+    w: w.bbox.x1 - w.bbox.x0,
+    y: H - (w.bbox.y0 + w.bbox.y1) / 2
+  }));
+  // cada palavra do OCR já vem separada, então sempre leva espaço entre elas
+  return montarLinhas(items, alturaTipica * 0.6, -Infinity).map(normalizarLinhaOcr);
+}
+
+// Pequenos acertos em confusões comuns do OCR, só onde o formato é conhecido.
+function normalizarLinhaOcr(l){
+  return l
+    .replace(/\s+:/g, ':')                       // "Pedido :" -> "Pedido:"
+    .replace(/\bCid\s*\.?\s*:/i, 'Cid.:')        // "Cid:" / "Cid .:" -> "Cid.:"
+    .replace(/(\d)\s*,\s*(\d{2})\b/g, '$1,$2')   // "156 ,00" -> "156,00"
+    .replace(/\s+/g, ' ').trim();
+}
+
+async function extractLinesFromPdf(arrayBuffer, aoUsarOcr){
+  const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+  const lines = [];
+  for(let pageNum=1; pageNum<=pdf.numPages; pageNum++){
+    const page = await pdf.getPage(pageNum);
+    const content = await page.getTextContent();
+    const items = content.items
+      .filter(it => it.str.trim().length > 0 || it.str === ' ')
+      .map(it => ({str: it.str, x: it.transform[4], y: it.transform[5], w: it.width}));
+
+    const totalCaracteres = items.reduce((s, it) => s + it.str.trim().length, 0);
+    if(totalCaracteres < OCR_MIN_CARACTERES){
+      if(aoUsarOcr) aoUsarOcr(pageNum, pdf.numPages);
+      lines.push(...await ocrPagina(page));
+    } else {
+      lines.push(...montarLinhas(items, 2.2, 1.8));
+    }
+    lines.push('__PAGE_BREAK__');
+  }
+  return lines;
+}
+
+// ---------- Romaneio parsing ----------
+// Devolve as linhas de produto e a soma das linhas "Totais:" do resumo (para conferência).
+function parseRomaneioLines(lines){
+  const out = [];
+  let romaneio=null, data=null, pedido=null, cliente=null, cidadeUf=null, nf=null;
+  let dentroResumo = false;
+  const totais = {achou:false, cx:0, kg:0};
+
+  for(const raw of lines){
+    if(raw === '__PAGE_BREAK__'){ continue; }
+    const linha = raw.trim();
+    if(!linha) continue;
+
+    const mT = linha.match(RE_TOTAIS);
+    if(mT){
+      totais.achou = true;
+      totais.cx += parseInt(mT[1], 10);
+      totais.kg += parseFloat(mT[2].replace(/\./g,'').replace(',', '.'));
+      continue;
+    }
+    if(RE_RESUMO.test(linha)){ dentroResumo = true; continue; }
+    if(dentroResumo){
+      const mR = linha.match(RE_ROMANEIO);
+      if(mR){ dentroResumo = false; } else { continue; }
+    }
+
+    let m;
+    if((m = linha.match(RE_ROMANEIO))){ romaneio = m[1]; continue; }
+    if((m = linha.match(RE_DATA))){ data = m[1]; continue; }
+    if((m = linha.match(RE_ORDEM))){
+      cliente = m[1];
+      cidadeUf = m[3].trim();
+      pedido = m[4];
+      nf = m[5] || "";
+      continue;
+    }
+    if((m = linha.match(RE_PRODUTO))){
+      const [, codigo, , qtde, , volumes] = m;
+      out.push({
+        "Romaneio": romaneio, "PEDIDO": pedido, "Cod. Cliente": cliente,
+        "NF-Saída": nf, "Data Expedição": data,
+        "Codigo": codigo,
+        "CIDADE-UF": cidadeUf, "QTD CX (kg)": volumes,
+        "QTD (Kg)": qtde.replace(/\./g,'').replace(',', '.')
+      });
+      continue;
+    }
+    // linhas de total do bloco e "Observação:" são ignoradas
+  }
+  return {rows: out, totais};
+}
+
+// ---------- Convert flow ----------
+btnConvert.addEventListener('click', async () => {
+  btnConvert.disabled = true;
+  logEl.className = 'log';
+  extractedRows = [];
+  const totalArquivos = selectedFiles.length;
+  let ok = 0;
+  const avisos = [];      // ficam visíveis no final, junto com o "Concluído"
+  let temProblema = false;
+  const fmtKg = n => n.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  for(const file of selectedFiles){
+    logEl.textContent = `Lendo ${file.name}…`;
+    let usouOcr = false;
+    let paginaOcr = '';
+    ocrProgresso = msg => {
+      logEl.textContent = `Lendo ${file.name} (PDF em imagem${paginaOcr}) — ${msg}`;
+    };
+    try{
+      const buf = await file.arrayBuffer();
+      const lines = await extractLinesFromPdf(buf, (pg, n) => {
+        usouOcr = true;
+        paginaOcr = n > 1 ? `, página ${pg} de ${n}` : '';
+      });
+      const {rows, totais} = parseRomaneioLines(lines);
+      if(rows.length === 0){
+        temProblema = true;
+        avisos.push(`Atenção — ${file.name}: nenhum dado reconhecido. Confira se é o mesmo modelo de romaneio.`);
+      } else {
+        extractedRows = extractedRows.concat(rows);
+        ok++;
+        const kg = rows.reduce((s,r) => s + (parseFloat(r["QTD (Kg)"])||0), 0);
+        const cx = rows.reduce((s,r) => s + (parseInt(r["QTD CX (kg)"],10)||0), 0);
+        const origem = usouOcr ? ' (PDF em imagem)' : '';
+        if(totais.achou && (Math.abs(kg - totais.kg) > 0.005 || cx !== totais.cx)){
+          temProblema = true;
+          avisos.push(`Atenção — ${file.name}${origem}: lido ${fmtKg(kg)} kg / ${cx} cx, mas o "Totais" do PDF diz ${fmtKg(totais.kg)} kg / ${totais.cx} cx. Confira esse romaneio.`);
+        } else if(usouOcr){
+          avisos.push(totais.achou
+            ? `${file.name}: PDF em imagem lido por reconhecimento de texto — total confere com o PDF (${fmtKg(kg)} kg / ${cx} cx).`
+            : `${file.name}: PDF em imagem lido por reconhecimento de texto — sem linha "Totais" para conferir, revise os valores.`);
+        }
+      }
+    }catch(err){
+      console.error(err);
+      temProblema = true;
+      avisos.push(`Erro ao ler ${file.name}: ${err.message}`);
+    }finally{
+      ocrProgresso = null;
+    }
+  }
+
+  if(extractedRows.length === 0){
+    logEl.className = 'log err';
+    logEl.textContent = ['Nenhuma linha extraída.', ...avisos].join('\n');
+    btnConvert.disabled = false;
+    return;
+  }
+
+  logEl.className = temProblema ? 'log err' : 'log';
+  logEl.textContent = [`Concluído: ${extractedRows.length} linha(s) extraída(s) de ${ok}/${totalArquivos} arquivo(s).`, ...avisos].join('\n');
+  renderResults();
+  btnConvert.disabled = false;
+});
+
+const NUMERIC_COLS = new Set(["QTD CX (kg)","QTD (Kg)"]);
+
+function formatDisplay(col, v, row){
+  if(col === 'NF-Saída' && row){
+    const kg = parseFloat(row['QTD (Kg)']);
+    if(!isNaN(kg) && kg === 0) return 'CORTE';
+  }
+  if(v === '' || v === null || v === undefined) return '';
+  if(col === 'QTD (Kg)') return String(v).replace('.', ',');
+  return String(v);
+}
+const ICON_COPY = '<svg viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="1.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+
+function renderResults(){
+  const section = document.getElementById('resultsSection');
+  section.style.display = 'block';
+
+  const headRow = document.getElementById('headRow');
+  headRow.innerHTML = '<th class="rownum-head">#</th>' + COLUNAS.map(c => `
+    <th>
+      <span class="th-inner">
+        <span class="th-label">${escapeHtml(c)}</span>
+        <button type="button" class="copy-col-btn" data-col="${escapeHtml(c)}" title="Copiar coluna &quot;${escapeHtml(c)}&quot;" aria-label="Copiar coluna ${escapeHtml(c)}">${ICON_COPY}</button>
+      </span>
+    </th>`).join('');
+
+  const bodyRows = document.getElementById('bodyRows');
+  bodyRows.innerHTML = extractedRows.map((row, rIdx) => {
+    const cells = COLUNAS.map(c => {
+      const display = formatDisplay(c, row[c], row);
+      const isEmpty = (display === '');
+      const cls = [NUMERIC_COLS.has(c) ? 'num' : '', isEmpty ? 'empty' : ''].filter(Boolean).join(' ');
+      const content = isEmpty ? '' : escapeHtml(display);
+      return `<td class="${cls}">${content}</td>`;
+    }).join('');
+    return `<tr><td class="rownum">${rIdx+1}</td>${cells}</tr>`;
+  }).join('');
+
+  updateSummary();
+  section.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function updateSummary(){
+  const romaneiosUnicos = new Set(extractedRows.map(r => r.Romaneio)).size;
+  const pedidosUnicos = new Set(extractedRows.map(r => r.PEDIDO)).size;
+  const totalKg = extractedRows.reduce((s,r) => s + (parseFloat(r["QTD (Kg)"])||0), 0);
+  document.getElementById('summary').innerHTML = `
+    <span><b>${extractedRows.length}</b> linha(s)</span>
+    <span><b>${romaneiosUnicos}</b> romaneio(s)</span>
+    <span><b>${pedidosUnicos}</b> pedido(s)</span>
+    <span><b>${totalKg.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</b> kg no total</span>
+  `;
+}
+
+// ---------- Copiar coluna ----------
+const headRowEl = document.getElementById('headRow');
+const copyToast = document.getElementById('copyToast');
+let toastTimer = null;
+
+headRowEl.addEventListener('click', e => {
+  const btn = e.target.closest('.copy-col-btn');
+  if(!btn) return;
+  const col = btn.dataset.col;
+  const valores = extractedRows.map(r => formatDisplay(col, r[col], r));
+  const texto = valores.join('\n');
+  copiarTexto(texto).then(() => {
+    showCopyFeedback(btn, col, valores.length);
+  });
+});
+
+async function copiarTexto(texto){
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  }catch(err){ /* cai no fallback abaixo */ }
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    return true;
+  }catch(err){
+    console.error('Falha ao copiar:', err);
+    return false;
+  }
+}
+
+function showCopyFeedback(btn, col, n){
+  const original = btn.innerHTML;
+  btn.innerHTML = ICON_CHECK;
+  btn.classList.add('copied');
+  setTimeout(() => {
+    btn.innerHTML = original;
+    btn.classList.remove('copied');
+  }, 1100);
+
+  copyToast.textContent = `"${col}" copiada (${n} valor${n===1?'':'es'})`;
+  copyToast.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => copyToast.classList.remove('show'), 1600);
+}
+
+// ---------- Excel export ----------
+btnDownload.addEventListener('click', async () => {
+  btnDownload.disabled = true;
+  const original = btnDownload.textContent;
+  btnDownload.textContent = 'Gerando...';
+  try{
+    const data = extractedRows.map(row => {
+      const obj = {};
+      const kg = parseFloat(row['QTD (Kg)']);
+      const ehCorte = !isNaN(kg) && kg === 0;
+      COLUNAS.forEach(c => {
+        let v = row[c];
+        if(c === 'NF-Saída' && ehCorte){
+          v = 'CORTE';
+        } else if(c === 'QTD (Kg)' && v !== ''){
+          v = parseFloat(v);
+        } else if(['QTD CX (kg)','Romaneio','PEDIDO','Cod. Cliente','Codigo','NF-Saída'].includes(c) && v !== ''){
+          const n = parseInt(v,10);
+          v = isNaN(n) ? v : n;
+        }
+        obj[c] = v;
+      });
+      return obj;
+    });
+
+    const workbook = new ExcelJS.Workbook();
+    const ws = workbook.addWorksheet('Romaneio');
+    ws.columns = COLUNAS.map(c => ({ header: c, key: c, width: c === 'Descricao' ? 40 : Math.max(c.length+2, 12) }));
+
+    const HEADER_FILL = 'FF4A6B3D';
+    const GREEN_FILL = 'FFD9E4D0';
+    const WHITE_FILL = 'FFFFFFFF';
+
+    const headerRow = ws.getRow(1);
+    headerRow.eachCell(cell => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL } };
+      cell.alignment = { horizontal: 'center' };
+    });
+
+    data.forEach((rowData, idx) => {
+      const excelRow = ws.addRow(rowData);
+      const fillColor = idx % 2 === 0 ? GREEN_FILL : WHITE_FILL;
+      COLUNAS.forEach((colName, cIdx) => {
+        const cell = excelRow.getCell(cIdx + 1);
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillColor } };
+        if(colName === 'QTD (Kg)') cell.numFmt = '0.00';
+      });
+    });
+
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = `romaneio_convertido_${stamp}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }catch(err){
+    console.error(err);
+    logEl.className = 'log err';
+    logEl.textContent = `Erro ao gerar o Excel: ${err.message}`;
+  }finally{
+    btnDownload.disabled = false;
+    btnDownload.textContent = original;
+  }
+});
+
+} // fim do else (bibliotecas carregadas)
+</script>
+</body>
+</html>
